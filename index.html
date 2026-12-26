@@ -2,41 +2,426 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Will</title>
-  <style>
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
-      background: #f5f7fb;
-      color: #1f2937;
-    }
-    main {
-      text-align: center;
-      padding: 40px 32px;
-      background: #ffffff;
-      border-radius: 16px;
-      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
-    }
-    h1 {
-      margin: 0 0 12px;
-      font-size: 2rem;
-    }
-    p {
-      margin: 0;
-      color: #4b5563;
-      line-height: 1.6;
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>그려봐요! 실시간 교실 그림맞추기</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <!-- PeerJS for serverless WebRTC classroom multiplayer -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- QRCode generator for easy classroom mobile join -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Will 사이트에 오신 것을 환영합니다</h1>
-    <p>Antigravity와 GitHub Pages 연동 테스트 페이지입니다.</p>
-  </main>
+  <!-- Confetti Canvas Overlay -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Toast Container -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- ===================== 1. LANDING VIEW ===================== -->
+  <section id="view-landing" class="view active">
+    <div class="landing-bg-shapes" aria-hidden="true">
+      <div class="blob blob-1"></div>
+      <div class="blob blob-2"></div>
+      <div class="blob blob-3"></div>
+    </div>
+
+    <div class="landing-container">
+      <header class="landing-header">
+        <div class="brand-badge">🎨 실시간 교실 참여 게임</div>
+        <h1 class="brand-title">그려봐요! <span>그림맞추기</span></h1>
+        <p class="brand-subtitle">선생님이 제시어를 내면, 한 명이 그리고 모두가 함께 맞히는 캐치마인드 수업 게임</p>
+      </header>
+
+      <div class="role-cards">
+        <!-- Student Card (Primary for quick join) -->
+        <div class="role-card role-student">
+          <div class="role-icon">✏️</div>
+          <h2>학생으로 참여하기</h2>
+          <p>칠판이나 선생님이 알려준 4자리 방 코드를 입력하고 바로 입장해요.</p>
+          <form id="form-student-join" class="join-form" autocomplete="off">
+            <div class="form-row">
+              <label for="input-room-code">방 코드 (4자리)</label>
+              <input
+                type="text"
+                id="input-room-code"
+                inputmode="numeric"
+                maxlength="6"
+                placeholder="예: 4829"
+                required
+              />
+            </div>
+            <div class="form-row">
+              <label for="input-student-name">내 이름 (닉네임)</label>
+              <input
+                type="text"
+                id="input-student-name"
+                maxlength="12"
+                placeholder="예: 김민수"
+                required
+              />
+            </div>
+            <div class="form-row">
+              <label>캐릭터 선택</label>
+              <div id="avatar-picker" class="avatar-picker" role="radiogroup" aria-label="캐릭터 선택"></div>
+            </div>
+            <button type="submit" id="btn-student-join" class="btn btn-primary btn-lg btn-block">
+              🚀 교실 입장하기
+            </button>
+          </form>
+        </div>
+
+        <!-- Teacher Card -->
+        <div class="role-card role-teacher">
+          <div class="role-icon">👩‍🏫</div>
+          <h2>교사 모드 시작하기</h2>
+          <p>방을 만들고 제시어를 입력해 게임을 진행하세요. 별도 로그인 없이 바로 시작됩니다.</p>
+          <ul class="feature-list">
+            <li><span>📝</span> 제시어 목록 미리 입력 &amp; 즉석 출제</li>
+            <li><span>🎲</span> 출제자 랜덤 순환 &amp; 직접 지목</li>
+            <li><span>👁️</span> TV·프로젝터용 제시어 가리기 모드</li>
+            <li><span>🏆</span> 자동 정답 판정, 초성 힌트 &amp; 순위표</li>
+          </ul>
+          <div class="teacher-start-actions">
+            <div class="form-row">
+              <label for="input-teacher-custom-code">방 코드 (비워두면 자동 생성)</label>
+              <input
+                type="text"
+                id="input-teacher-custom-code"
+                inputmode="numeric"
+                maxlength="6"
+                placeholder="자동 생성 (4자리 숫자)"
+              />
+            </div>
+            <button type="button" id="btn-start-teacher" class="btn btn-accent btn-lg btn-block">
+              🏫 새 수업 방 만들기
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="landing-footer">
+        <span>💡 같은 브라우저에서 새 탭을 열어 교사/학생 화면을 바로 테스트할 수도 있어요.</span>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ===================== 2. TEACHER VIEW ===================== -->
+  <section id="view-teacher" class="view">
+    <header class="topbar topbar-teacher">
+      <div class="topbar-left">
+        <span class="topbar-logo">🎨 그려봐요!</span>
+        <span class="role-pill pill-teacher">교사 모드</span>
+        <div class="room-code-chip" title="클릭해서 방 코드 복사">
+          <span class="chip-label">방 코드</span>
+          <strong id="teacher-room-code">----</strong>
+          <button type="button" id="btn-copy-code" class="icon-btn-sm" title="방 코드 복사">📋</button>
+        </div>
+        <button type="button" id="btn-show-qr" class="btn btn-ghost btn-sm">📱 QR / 초대링크</button>
+        <span id="teacher-conn-status" class="conn-badge conn-connecting">연결 준비 중...</span>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="btn-projector-privacy" class="btn btn-outline btn-sm" title="TV·프로젝터 화면에 제시어가 보이지 않도록 가립니다">
+          👁️ 제시어 숨기기: <strong id="privacy-status-text">꺼짐</strong>
+        </button>
+        <button type="button" id="btn-teacher-sound" class="btn btn-ghost btn-sm" title="효과음 켜기/끄기">🔊 효과음</button>
+        <button type="button" id="btn-teacher-podium" class="btn btn-warning btn-sm">🏆 시상식</button>
+        <button type="button" id="btn-teacher-exit" class="btn btn-danger-ghost btn-sm">나가기</button>
+      </div>
+    </header>
+
+    <main class="teacher-layout">
+      <!-- LEFT PANEL: Words & Round Setup -->
+      <aside class="panel panel-left">
+        <!-- Quick / Active Round Control Card -->
+        <div class="card card-round-control">
+          <div class="card-header">
+            <h3>🎮 라운드 진행</h3>
+            <span id="teacher-round-badge" class="badge badge-indigo">대기 중</span>
+          </div>
+
+          <div class="form-row">
+            <label for="input-instant-word">이번 라운드 제시어</label>
+            <div class="input-with-btn secret-sensitive">
+              <input type="text" id="input-instant-word" placeholder="직접 입력하거나 아래 목록에서 선택" autocomplete="off" />
+              <button type="button" id="btn-pick-next-word" class="btn btn-secondary btn-sm" title="목록에서 다음 제시어 가져오기">다음 ⤵</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label for="select-drawer">그릴 학생 선택</label>
+            <select id="select-drawer">
+              <option value="random">🎲 자동 순환 (안 그려본 학생 우선)</option>
+              <option value="__teacher__">👩‍🏫 선생님이 직접 그리기</option>
+            </select>
+          </div>
+
+          <div class="settings-grid">
+            <div class="form-row">
+              <label for="select-round-time">제한 시간</label>
+              <select id="select-round-time">
+                <option value="45">45초</option>
+                <option value="60" selected>60초</option>
+                <option value="90">90초</option>
+                <option value="120">120초</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="select-score-mode">정답 방식</label>
+              <select id="select-score-mode">
+                <option value="multi" selected>모두 맞히기 (스피드)</option>
+                <option value="first">선착순 1명 종료</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="chk-auto-hint" checked />
+            <span>시간 경과 시 초성·글자 힌트 자동 공개</span>
+          </label>
+
+          <div class="round-action-buttons">
+            <button type="button" id="btn-start-round" class="btn btn-primary btn-block">
+              ▶️ 라운드 시작!
+            </button>
+            <div id="active-round-controls" class="active-round-controls hidden">
+              <div class="hint-btn-row">
+                <button type="button" id="btn-send-chosung" class="btn btn-secondary btn-sm">💡 초성 힌트</button>
+                <button type="button" id="btn-send-letter" class="btn btn-secondary btn-sm">🔤 한 글자 힌트</button>
+              </div>
+              <button type="button" id="btn-end-round" class="btn btn-danger btn-sm btn-block">
+                ⏹️ 라운드 종료 &amp; 정답 공개
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Word List Manager Card -->
+        <div class="card card-words secret-sensitive">
+          <div class="card-header">
+            <h3>📝 제시어 목록 (<span id="word-count">0</span>)</h3>
+            <div class="card-header-actions">
+              <button type="button" id="btn-shuffle-words" class="icon-btn-sm" title="순서 섞기">🔀</button>
+              <button type="button" id="btn-reset-used-words" class="icon-btn-sm" title="출제 기록 초기화">🔄</button>
+              <button type="button" id="btn-clear-words" class="icon-btn-sm" title="목록 비우기">🗑️</button>
+            </div>
+          </div>
+
+          <div class="preset-chips" id="preset-chips">
+            <button type="button" class="chip" data-preset="animals">+ 동물</button>
+            <button type="button" class="chip" data-preset="food">+ 음식</button>
+            <button type="button" class="chip" data-preset="school">+ 학교</button>
+            <button type="button" class="chip" data-preset="jobs">+ 직업</button>
+            <button type="button" class="chip" data-preset="nature">+ 자연·물건</button>
+          </div>
+
+          <div class="word-add-box">
+            <textarea
+              id="textarea-bulk-words"
+              rows="2"
+              placeholder="제시어를 쉼표(,) 또는 줄바꿈으로 여러 개 입력하세요&#10;예: 사과, 코끼리, 우주선"
+            ></textarea>
+            <button type="button" id="btn-add-words" class="btn btn-secondary btn-sm btn-block">+ 목록에 추가</button>
+          </div>
+
+          <ul id="teacher-word-list" class="word-list">
+            <li class="empty-hint">아직 등록된 제시어가 없어요. 위 버튼으로 예시를 넣거나 직접 입력해보세요!</li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- CENTER PANEL: Live Canvas Stage -->
+      <section class="stage-center">
+        <div class="stage-status-bar">
+          <div class="stage-info-left">
+            <span id="teacher-drawer-banner" class="drawer-pill">🎨 라운드 대기 중</span>
+            <div id="teacher-word-display" class="word-banner">
+              <span class="word-label">제시어</span>
+              <strong id="teacher-current-word-text">-</strong>
+            </div>
+            <div id="teacher-hint-display" class="hint-pill hidden">힌트: <strong id="teacher-hint-text"></strong></div>
+          </div>
+          <div class="stage-info-right">
+            <div id="teacher-solved-counter" class="solved-pill hidden">정답 <strong id="teacher-solved-count">0/0</strong></div>
+            <div class="timer-pill" id="teacher-timer-pill">
+              ⏱️ <strong id="teacher-timer">00</strong>초
+            </div>
+            <button type="button" id="btn-save-canvas" class="icon-btn" title="현재 그림 이미지로 저장">💾</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrapper" id="teacher-canvas-wrapper">
+          <canvas id="teacher-canvas"></canvas>
+          <!-- Idle / Round Result Overlay on Canvas -->
+          <div id="teacher-stage-overlay" class="stage-overlay">
+            <div class="overlay-card">
+              <div class="overlay-emoji" id="teacher-overlay-emoji">🎨</div>
+              <h2 id="teacher-overlay-title">학생들을 기다리고 있어요!</h2>
+              <p id="teacher-overlay-desc">학생들에게 방 코드 <strong class="inline-code" id="overlay-room-code">----</strong> 를 알려주세요.</p>
+              <div id="teacher-overlay-extra" class="overlay-extra"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Teacher Drawing Toolbar (only visible when Teacher chooses to draw!) -->
+        <div id="teacher-draw-toolbar" class="draw-toolbar hidden"></div>
+      </section>
+
+      <!-- RIGHT PANEL: Students Leaderboard + Live Chat -->
+      <aside class="panel panel-right">
+        <div class="card card-players">
+          <div class="card-header">
+            <h3>👥 참여 학생 (<span id="teacher-player-count">0</span>)</h3>
+            <button type="button" id="btn-reset-scores" class="btn btn-ghost btn-xs" title="모든 학생 점수 0점으로 초기화">점수 초기화</button>
+          </div>
+          <ul id="teacher-player-list" class="player-list">
+            <li class="empty-hint">방 코드로 입장한 학생이 여기에 표시됩니다.</li>
+          </ul>
+        </div>
+
+        <div class="card card-chat">
+          <div class="card-header">
+            <h3>💬 실시간 정답 채팅</h3>
+            <button type="button" id="btn-clear-chat" class="icon-btn-sm" title="채팅창 비우기">🧹</button>
+          </div>
+          <div id="teacher-chat-messages" class="chat-messages"></div>
+          <form id="form-teacher-chat" class="chat-form" autocomplete="off">
+            <input type="text" id="input-teacher-chat" placeholder="학생들에게 공지/힌트 메시지 보내기..." maxlength="100" />
+            <button type="submit" class="btn btn-primary btn-sm">전송</button>
+          </form>
+        </div>
+      </aside>
+    </main>
+  </section>
+
+  <!-- ===================== 3. STUDENT VIEW ===================== -->
+  <section id="view-student" class="view">
+    <header class="topbar topbar-student">
+      <div class="topbar-left">
+        <span class="topbar-logo">🎨 그려봐요!</span>
+        <span class="room-mini-badge">방 <strong id="student-room-code">----</strong></span>
+        <span id="student-conn-status" class="conn-badge conn-connecting">연결 중...</span>
+      </div>
+      <div class="topbar-right">
+        <div class="my-profile-chip">
+          <span id="student-my-avatar">🐶</span>
+          <strong id="student-my-name">학생</strong>
+          <span class="score-tag"><span id="student-my-score">0</span>점</span>
+        </div>
+        <button type="button" id="btn-student-sound" class="btn btn-ghost btn-sm" title="효과음 켜기/끄기">🔊</button>
+        <button type="button" id="btn-student-exit" class="btn btn-danger-ghost btn-sm">나가기</button>
+      </div>
+    </header>
+
+    <main class="student-layout">
+      <!-- Top Game Status Banner -->
+      <section class="student-stage">
+        <div class="stage-status-bar student-status-bar">
+          <div class="stage-info-left">
+            <span id="student-role-banner" class="drawer-pill">⏳ 라운드 대기 중</span>
+            <div id="student-prompt-box" class="word-banner">
+              <span class="word-label" id="student-prompt-label">안내</span>
+              <strong id="student-prompt-text">곧 게임이 시작돼요!</strong>
+            </div>
+          </div>
+          <div class="stage-info-right">
+            <div class="timer-pill" id="student-timer-pill">
+              ⏱️ <strong id="student-timer">00</strong>초
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-wrapper" id="student-canvas-wrapper">
+          <canvas id="student-canvas"></canvas>
+          <div id="student-stage-overlay" class="stage-overlay">
+            <div class="overlay-card">
+              <div class="overlay-emoji" id="student-overlay-emoji">✨</div>
+              <h2 id="student-overlay-title">교실에 입장했어요!</h2>
+              <p id="student-overlay-desc">선생님이 라운드를 시작할 때까지 잠시만 기다려주세요.</p>
+              <div id="student-overlay-extra" class="overlay-extra"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Student Drawing Toolbar (Visible ONLY when this student is the drawer!) -->
+        <div id="student-draw-toolbar" class="draw-toolbar hidden"></div>
+      </section>
+
+      <!-- Side / Bottom: Chat & Mini Leaderboard -->
+      <aside class="student-sidebar">
+        <div class="mobile-tabs">
+          <button type="button" class="tab-btn active" data-tab="chat">💬 정답 입력 &amp; 채팅</button>
+          <button type="button" class="tab-btn" data-tab="players">🏆 순위표 (<span id="student-player-count">0</span>)</button>
+        </div>
+
+        <div id="student-tab-chat" class="card card-chat student-tab-panel active">
+          <div class="card-header desktop-only">
+            <h3>💬 정답 맞히기 &amp; 채팅</h3>
+          </div>
+          <div id="student-chat-messages" class="chat-messages"></div>
+          <form id="form-student-chat" class="chat-form" autocomplete="off">
+            <input
+              type="text"
+              id="input-student-chat"
+              placeholder="정답을 입력하세요!"
+              maxlength="60"
+            />
+            <button type="submit" id="btn-student-send" class="btn btn-primary">전송</button>
+          </form>
+        </div>
+
+        <div id="student-tab-players" class="card card-players student-tab-panel">
+          <div class="card-header desktop-only">
+            <h3>🏆 실시간 순위 (<span id="student-player-count-desktop">0</span>)</h3>
+          </div>
+          <ul id="student-player-list" class="player-list"></ul>
+        </div>
+      </aside>
+    </main>
+  </section>
+
+  <!-- ===================== MODALS ===================== -->
+  <!-- QR Code & Invite Modal -->
+  <div id="modal-qr" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-qr-title">
+    <div class="modal-backdrop" data-close-modal="modal-qr"></div>
+    <div class="modal-box">
+      <button type="button" class="modal-close" data-close-modal="modal-qr" aria-label="닫기">✕</button>
+      <h2 id="modal-qr-title">📱 학생 초대하기</h2>
+      <p class="modal-desc">학생들이 QR 코드를 스캔하거나 방 코드를 입력하면 바로 참여할 수 있어요.</p>
+      <div class="qr-room-code-big" id="modal-qr-code-text">----</div>
+      <div id="qr-code-container" class="qr-code-box"></div>
+      <div class="invite-link-row">
+        <input type="text" id="input-invite-url" readonly />
+        <button type="button" id="btn-copy-invite-url" class="btn btn-primary btn-sm">링크 복사</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Final Podium Modal -->
+  <div id="modal-podium" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-podium-title">
+    <div class="modal-backdrop" data-close-modal="modal-podium"></div>
+    <div class="modal-box modal-podium-box">
+      <button type="button" class="modal-close" data-close-modal="modal-podium" aria-label="닫기">✕</button>
+      <h2 id="modal-podium-title">🏆 오늘의 그림맞추기 시상식!</h2>
+      <p class="modal-desc">모두 정말 멋지게 그리고 맞혔어요!</p>
+      <div id="podium-stage" class="podium-stage"></div>
+      <div id="podium-rest" class="podium-rest"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" data-close-modal="modal-podium">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/korean-utils.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/canvas.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/game-teacher.js"></script>
+  <script src="js/game-student.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
