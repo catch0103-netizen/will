@@ -20,6 +20,7 @@ window.StudentGame = (() => {
       this.isDrawer = false;
       this.roundActive = false;
       this.alreadySolved = false;
+      this.autoNextTimer = null;
       this._bound = false;
     }
 
@@ -170,6 +171,7 @@ window.StudentGame = (() => {
     }
 
     stop() {
+      this._clearAutoNext();
       this.roundActive = false;
       this.isDrawer = false;
       if (this.net) {
@@ -211,6 +213,7 @@ window.StudentGame = (() => {
         }
 
         case 'ROUND_START': {
+          this._clearAutoNext();
           this.board.reset(false);
           this._enterRound(msg);
           window.SoundFX.roundStart();
@@ -284,6 +287,7 @@ window.StudentGame = (() => {
         }
 
         case 'ROUND_END': {
+          this._clearAutoNext();
           this.roundActive = false;
           this.isDrawer = false;
           this.alreadySolved = false;
@@ -303,9 +307,16 @@ window.StudentGame = (() => {
           const iWon = winners.some((w) => w.id === this.myId);
           if (iWon) this.ui.fireConfetti(60);
 
-          this.el.overlayEmoji.textContent = winners.length > 0 ? '🎉' : '⏰';
+          const autoSec = Number(msg.autoNextSeconds) || 0;
+          const allDone = Boolean(msg.allWordsDone);
+
+          this.el.overlayEmoji.textContent = allDone ? '🏆' : (winners.length > 0 ? '🎉' : '⏰');
           this.el.overlayTitle.textContent = msg.reason || '라운드 종료!';
-          this.el.overlayDesc.textContent = '선생님이 다음 라운드를 준비하고 있어요.';
+          this.el.overlayDesc.textContent = allDone
+            ? '모든 제시어를 다 마쳤어요! 잠시 후 시상식이 열립니다!'
+            : autoSec > 0
+              ? '잠시 후 다음 제시어가 자동으로 시작돼요!'
+              : '선생님이 다음 라운드를 준비하고 있어요.';
 
           const winnersHtml = winners.length > 0
             ? `<div class="result-winners-list">${winners
@@ -313,18 +324,56 @@ window.StudentGame = (() => {
                 .join('')}</div>`
             : '<p style="color:#64748b;font-size:0.88rem;margin:0;">이번 라운드에는 정답자가 없었어요 😅</p>';
 
+          let autoBoxHtml = '';
+          if (autoSec > 0) {
+            autoBoxHtml = `
+              <div id="student-auto-next-box" class="auto-next-box">
+                <div class="auto-next-text" id="student-auto-next-text">⏳ ${autoSec}초 뒤 다음 제시어가 시작돼요! (남은 제시어 ${msg.remainingWords}개)</div>
+              </div>
+            `;
+          } else if (allDone) {
+            autoBoxHtml = `
+              <div class="auto-next-box done-box">
+                <div class="auto-next-text">🏁 준비된 제시어를 모두 완료했어요!</div>
+              </div>
+            `;
+          }
+
           this.el.overlayExtra.innerHTML = `
             <div class="result-answer-reveal">
               <div class="label">이번 라운드 정답</div>
               <div class="word">${this.ui.escapeHtml(msg.word)}</div>
             </div>
             ${winnersHtml}
+            ${autoBoxHtml}
           `;
           this.el.stageOverlay.classList.remove('hidden');
+
+          if (autoSec > 0) {
+            let left = autoSec;
+            this.autoNextTimer = setInterval(() => {
+              left--;
+              const textEl = document.getElementById('student-auto-next-text');
+              if (left > 0 && textEl) {
+                textEl.textContent = `⏳ ${left}초 뒤 다음 제시어가 시작돼요! (남은 제시어 ${msg.remainingWords}개)`;
+              } else {
+                this._clearAutoNext();
+              }
+            }, 1000);
+          }
+          break;
+        }
+
+        case 'AUTO_NEXT_CANCELLED': {
+          this._clearAutoNext();
+          this.el.overlayDesc.textContent = '선생님이 잠시 멈췄어요. 다음 라운드를 기다려주세요.';
+          const box = document.getElementById('student-auto-next-box');
+          if (box) box.remove();
           break;
         }
 
         case 'PODIUM': {
+          this._clearAutoNext();
           window.SoundFX.fanfare();
           this.ui.fireConfetti(100);
           this.ui.showPodiumModal(msg.players || []);
@@ -344,6 +393,13 @@ window.StudentGame = (() => {
           this.ui.showView('landing');
           break;
         }
+      }
+    }
+
+    _clearAutoNext() {
+      if (this.autoNextTimer) {
+        clearInterval(this.autoNextTimer);
+        this.autoNextTimer = null;
       }
     }
 

@@ -45,6 +45,9 @@ window.TeacherGame = (() => {
 
       this.chatHistory = [];
       this.privacyMode = false;
+      this.autoNextTimer = null;
+      this.autoNextRemaining = 0;
+      this.autoPodiumTimer = null;
       this._bound = false;
     }
 
@@ -71,6 +74,7 @@ window.TeacherGame = (() => {
         selectRoundTime: document.getElementById('select-round-time'),
         selectScoreMode: document.getElementById('select-score-mode'),
         chkAutoHint: document.getElementById('chk-auto-hint'),
+        chkAutoNext: document.getElementById('chk-auto-next'),
         btnStartRound: document.getElementById('btn-start-round'),
         activeRoundControls: document.getElementById('active-round-controls'),
         btnSendChosung: document.getElementById('btn-send-chosung'),
@@ -78,6 +82,7 @@ window.TeacherGame = (() => {
         btnEndRound: document.getElementById('btn-end-round'),
 
         wordCount: document.getElementById('word-count'),
+        wordRemainingCount: document.getElementById('word-remaining-count'),
         btnShuffleWords: document.getElementById('btn-shuffle-words'),
         btnResetUsedWords: document.getElementById('btn-reset-used-words'),
         btnClearWords: document.getElementById('btn-clear-words'),
@@ -152,6 +157,7 @@ window.TeacherGame = (() => {
       });
 
       this.el.btnPodium.addEventListener('click', () => {
+        this._clearAutoNext();
         const ranked = this._getSortedPlayers();
         if (ranked.length === 0) {
           this.ui.toast('참여 중인 학생이 아직 없어요.', 'warning');
@@ -339,7 +345,7 @@ window.TeacherGame = (() => {
 
           // If active drawer disconnected, end the round cleanly
           if (this.round.active && this.round.drawerId === clientId) {
-            this.endRound(`출제자(${p.name})의 연결이 끊겨 라운드가 종료되었어요.`);
+            this.endRound(`출제자(${p.name})의 연결이 끊겨 라운드가 종료되었어요.`, { allowAutoNext: false });
           } else if (this.round.active) {
             this._updateSolvedCounter();
             this._checkAllGuessersSolved();
@@ -351,6 +357,7 @@ window.TeacherGame = (() => {
 
     stop() {
       this._clearTimer();
+      this._clearAutoNext();
       this.round.active = false;
       if (this.net) {
         this.net.destroy();
@@ -417,8 +424,15 @@ window.TeacherGame = (() => {
       return this.words.find((w) => !w.used) || null;
     }
 
+    _getRemainingWordCount() {
+      return this.words.filter((w) => !w.used).length;
+    }
+
     _renderWordList() {
       this.el.wordCount.textContent = String(this.words.length);
+      if (this.el.wordRemainingCount) {
+        this.el.wordRemainingCount.textContent = String(this._getRemainingWordCount());
+      }
       const ul = this.el.wordList;
       ul.innerHTML = '';
 
@@ -599,6 +613,7 @@ window.TeacherGame = (() => {
     /* ---------------- Round Lifecycle ---------------- */
     startRound() {
       if (this.round.active) return;
+      this._clearAutoNext();
 
       // Determine word: instant input first, else next unused from queue
       let word = this.el.inputInstantWord.value.trim();
@@ -903,9 +918,10 @@ window.TeacherGame = (() => {
       }
     }
 
-    endRound(reason = '라운드가 종료되었습니다.') {
+    endRound(reason = '라운드가 종료되었습니다.', { allowAutoNext = true } = {}) {
       if (!this.round.active) return;
       this._clearTimer();
+      this._clearAutoNext();
 
       const revealedWord = this.round.word;
       const drawerName = this.round.drawerName;
@@ -933,13 +949,22 @@ window.TeacherGame = (() => {
       const ranked = this._getSortedPlayers();
       this._renderPlayers();
 
+      // Determine auto-next status
+      const autoNextEnabled = allowAutoNext && this.el.chkAutoNext && this.el.chkAutoNext.checked;
+      const remainingWords = this._getRemainingWordCount();
+      const canAutoAdvance = autoNextEnabled && remainingWords > 0 && (this.players.size > 0 || this.el.selectDrawer.value === '__teacher__');
+      const allWordsExhausted = autoNextEnabled && remainingWords === 0 && this.words.length > 0;
+      const AUTO_NEXT_SECONDS = 4;
+
       // Show round summary overlay on canvas
-      this.el.overlayEmoji.textContent = winners.length > 0 ? '🎉' : '⏰';
+      this.el.overlayEmoji.textContent = allWordsExhausted ? '🏆' : (winners.length > 0 ? '🎉' : '⏰');
       this.el.overlayTitle.textContent = reason;
       this.el.overlayDesc.textContent =
         drawerBonus > 0
           ? `출제자 ${drawerAvatar} ${drawerName}님도 멋진 그림으로 +${drawerBonus}점을 얻었어요!`
-          : `다음 제시어를 선택하고 새 라운드를 시작해보세요.`;
+          : allWordsExhausted
+            ? '준비된 제시어를 모두 마쳤어요! 수고했습니다!'
+            : '다음 제시어로 게임을 이어가보세요.';
 
       const winnersHtml = winners.length > 0
         ? `<div class="result-winners-list">${winners
@@ -947,12 +972,32 @@ window.TeacherGame = (() => {
             .join('')}</div>`
         : '<p style="color:#64748b;font-size:0.88rem;margin:0;">이번 라운드에는 정답자가 없었어요 😅</p>';
 
+      let autoBoxHtml = '';
+      if (canAutoAdvance) {
+        autoBoxHtml = `
+          <div id="teacher-auto-next-box" class="auto-next-box">
+            <div class="auto-next-text" id="teacher-auto-next-text">⏳ ${AUTO_NEXT_SECONDS}초 뒤 다음 제시어가 자동으로 시작돼요! (남은 제시어 ${remainingWords}개)</div>
+            <div class="auto-next-actions">
+              <button type="button" id="btn-auto-next-now" class="btn btn-primary btn-xs">⏭️ 지금 바로 시작</button>
+              <button type="button" id="btn-auto-next-cancel" class="btn btn-outline btn-xs">⏸️ 자동 진행 멈춤</button>
+            </div>
+          </div>
+        `;
+      } else if (allWordsExhausted) {
+        autoBoxHtml = `
+          <div class="auto-next-box done-box">
+            <div class="auto-next-text">🏁 등록된 제시어를 모두 소진했어요! ${ranked.length > 0 ? '잠시 후 시상식이 열립니다!' : ''}</div>
+          </div>
+        `;
+      }
+
       this.el.overlayExtra.innerHTML = `
         <div class="result-answer-reveal">
           <div class="label">이번 라운드 정답</div>
           <div class="word">${this.ui.escapeHtml(revealedWord)}</div>
         </div>
         ${winnersHtml}
+        ${autoBoxHtml}
       `;
       this.el.stageOverlay.classList.remove('hidden');
 
@@ -966,8 +1011,84 @@ window.TeacherGame = (() => {
         drawerAvatar,
         drawerBonus,
         winners,
-        players: ranked
+        players: ranked,
+        autoNextSeconds: canAutoAdvance ? AUTO_NEXT_SECONDS : 0,
+        remainingWords,
+        allWordsDone: allWordsExhausted
       });
+
+      if (canAutoAdvance) {
+        this._startAutoNextCountdown(AUTO_NEXT_SECONDS, remainingWords);
+      } else if (allWordsExhausted) {
+        this._emitSystemChat('🏁 준비된 제시어를 모두 완료했어요!');
+        if (ranked.length > 0) {
+          this.autoPodiumTimer = setTimeout(() => {
+            this.autoPodiumTimer = null;
+            if (this.round.active || !this.net) return;
+            const latestRanked = this._getSortedPlayers();
+            if (latestRanked.length === 0) return;
+            window.SoundFX.fanfare();
+            this.ui.fireConfetti(100);
+            this.ui.showPodiumModal(latestRanked);
+            this.net.broadcast({ type: 'PODIUM', players: latestRanked });
+          }, 3200);
+        }
+      }
+    }
+
+    _startAutoNextCountdown(seconds, remainingWords) {
+      this._clearAutoNext();
+      this.autoNextRemaining = seconds;
+
+      const btnNow = document.getElementById('btn-auto-next-now');
+      const btnCancel = document.getElementById('btn-auto-next-cancel');
+
+      if (btnNow) {
+        btnNow.addEventListener('click', () => {
+          this._clearAutoNext();
+          this.startRound();
+        });
+      }
+
+      if (btnCancel) {
+        btnCancel.addEventListener('click', () => {
+          this._clearAutoNext();
+          const box = document.getElementById('teacher-auto-next-box');
+          if (box) {
+            box.innerHTML = '<div class="auto-next-text">⏸️ 자동 진행을 멈췄어요. 준비되면 왼쪽에서 [라운드 시작!]을 눌러주세요.</div>';
+          }
+          if (this.net) {
+            this.net.broadcast({ type: 'AUTO_NEXT_CANCELLED' });
+          }
+        });
+      }
+
+      this.autoNextTimer = setInterval(() => {
+        this.autoNextRemaining--;
+        const textEl = document.getElementById('teacher-auto-next-text');
+        if (this.autoNextRemaining > 0) {
+          if (textEl) {
+            textEl.textContent = `⏳ ${this.autoNextRemaining}초 뒤 다음 제시어가 자동으로 시작돼요! (남은 제시어 ${remainingWords}개)`;
+          }
+          return;
+        }
+        this._clearAutoNext();
+        if (!this.round.active && this._getNextUnusedWord()) {
+          this.startRound();
+        }
+      }, 1000);
+    }
+
+    _clearAutoNext() {
+      if (this.autoNextTimer) {
+        clearInterval(this.autoNextTimer);
+        this.autoNextTimer = null;
+      }
+      if (this.autoPodiumTimer) {
+        clearTimeout(this.autoPodiumTimer);
+        this.autoPodiumTimer = null;
+      }
+      this.autoNextRemaining = 0;
     }
 
     /* ---------------- Helpers & UI Rendering ---------------- */
