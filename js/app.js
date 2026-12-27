@@ -59,9 +59,16 @@
     ta.remove();
   }
 
+  function formatTimer(sec) {
+    const safe = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(safe / 60);
+    const s = safe % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
   function appendChatMessage(containerEl, msg) {
     const div = document.createElement('div');
-    const role = msg.role || 'student';
+    const role = msg.role || 'word';
 
     if (role === 'system') {
       div.className = 'chat-msg msg-system';
@@ -76,8 +83,9 @@
       div.className = 'chat-msg msg-teacher';
       div.innerHTML = `<span class="chat-sender">${escapeHtml(msg.senderName || '👩‍🏫 선생님')}</span>${escapeHtml(msg.text)}`;
     } else {
-      div.className = 'chat-msg';
-      div.innerHTML = `<span class="chat-sender">${escapeHtml(msg.senderName || '학생')}</span>${escapeHtml(msg.text)}`;
+      // Show ONLY the word entered by the student (clean, distraction-free)
+      div.className = 'chat-msg msg-word';
+      div.textContent = msg.text;
     }
 
     containerEl.appendChild(div);
@@ -233,6 +241,7 @@
   /* ---------------- Landing Page Init ---------------- */
   const uiHelpers = {
     escapeHtml,
+    formatTimer,
     showView,
     toast,
     copyText,

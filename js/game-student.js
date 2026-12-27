@@ -29,6 +29,7 @@ window.StudentGame = (() => {
       this._bound = true;
 
       this.el = {
+        viewStudent: document.getElementById('view-student'),
         roomCode: document.getElementById('student-room-code'),
         connStatus: document.getElementById('student-conn-status'),
         myAvatar: document.getElementById('student-my-avatar'),
@@ -174,6 +175,9 @@ window.StudentGame = (() => {
       this._clearAutoNext();
       this.roundActive = false;
       this.isDrawer = false;
+      if (this.el && this.el.viewStudent) {
+        this.el.viewStudent.classList.remove('is-drawing-mode');
+      }
       if (this.net) {
         this.net.destroy();
         this.net = null;
@@ -263,7 +267,7 @@ window.StudentGame = (() => {
         case 'CLOSE_GUESS': {
           this.ui.appendChatMessage(this.el.chatMessages, {
             role: 'close',
-            text: `🔥 아깝다! "${msg.text}" — 정답에 아주 가까워요!`
+            text: `🔥 ${msg.text} (거의 정답!)`
           });
           break;
         }
@@ -291,6 +295,7 @@ window.StudentGame = (() => {
           this.roundActive = false;
           this.isDrawer = false;
           this.alreadySolved = false;
+          this.el.viewStudent.classList.remove('is-drawing-mode');
           this.board.setInteractive(false);
           this.el.timerPill.classList.remove('urgent');
           this.el.inputChat.placeholder = '채팅 입력...';
@@ -409,6 +414,7 @@ window.StudentGame = (() => {
       this.alreadySolved = Boolean(rs.alreadySolved);
 
       this.el.stageOverlay.classList.add('hidden');
+      this.el.viewStudent.classList.toggle('is-drawing-mode', this.isDrawer);
       this._updateTimer(rs.remaining ?? rs.duration ?? 60);
 
       if (this.isDrawer) {
@@ -417,7 +423,7 @@ window.StudentGame = (() => {
         this.el.roleBanner.textContent = '🎨 내 차례! 그림을 그려주세요';
         this.el.promptLabel.textContent = '제시어';
         this.el.promptText.textContent = rs.word || '';
-        this.el.inputChat.placeholder = '그림으로 친구들에게 설명해주세요! (정답 입력 금지)';
+        this.el.inputChat.placeholder = '그림으로 설명해주세요!';
         this.ui.toast(`🎨 내 차례예요! 제시어: [ ${rs.word} ]`, 'success');
       } else {
         this.board.setInteractive(false);
@@ -446,7 +452,7 @@ window.StudentGame = (() => {
 
     _updateTimer(sec) {
       const safe = Math.max(0, sec);
-      this.el.timer.textContent = String(safe).padStart(2, '0');
+      this.el.timer.textContent = this.ui.formatTimer(safe);
       this.el.timerPill.classList.toggle('urgent', this.roundActive && safe <= 10 && safe > 0);
     }
 

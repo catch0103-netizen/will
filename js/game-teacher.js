@@ -339,7 +339,7 @@ window.TeacherGame = (() => {
           const p = this.players.get(clientId);
           if (!p) return;
           this.players.delete(clientId);
-          this._emitSystemChat(`${p.avatar} ${p.name}님이 퇴장했습니다.`);
+          this.ui.toast(`${p.avatar} ${p.name}님이 퇴장했습니다.`, 'info');
           this._renderPlayers();
           this._broadcastPlayers();
 
@@ -507,7 +507,7 @@ window.TeacherGame = (() => {
         window.SoundFX.join();
         this._renderPlayers();
         this._broadcastPlayers();
-        this._emitSystemChat(`${avatar} ${name}님이 입장했어요! 환영합니다 🎉`);
+        this.ui.toast(`${avatar} ${name}님이 입장했어요!`, 'success');
 
         // Send WELCOME state snapshot (NEVER include secret word for non-drawer)
         const isDrawer = this.round.active && this.round.drawerId === clientId;
@@ -599,13 +599,11 @@ window.TeacherGame = (() => {
           }
         }
 
-        // Regular chat message
+        // Regular word guess: show ONLY the word entered by the student
         this._emitChat({
           senderId: clientId,
-          senderName: `${player.avatar} ${player.name}`,
-          senderAvatar: player.avatar,
           text,
-          role: 'student'
+          role: 'word'
         });
       }
     }
@@ -730,8 +728,14 @@ window.TeacherGame = (() => {
       this._updateTimerDisplay(duration);
       this._renderPlayers();
 
+      // Clear previous round's words so chat stays clean for the new drawing
+      this.chatHistory = [];
+      this.el.chatMessages.innerHTML = '';
+      if (this.net) {
+        this.net.broadcast({ type: 'CHAT_CLEAR' });
+      }
+
       window.SoundFX.roundStart();
-      this._emitSystemChat(`🎬 라운드 ${this.roundNumber} 시작! ${drawerAvatar} ${drawerName}님이 그림을 그립니다! (${charCount}글자)`);
 
       // Send ROUND_START individually so ONLY the drawer receives the secret word!
       const basePayload = {
@@ -821,7 +825,6 @@ window.TeacherGame = (() => {
         hintText: this.round.hintText,
         label
       });
-      this._emitSystemChat(`💡 ${label} 공개: ${this.round.hintText}`);
     }
 
     _handleCorrectGuess(player) {
@@ -868,12 +871,10 @@ window.TeacherGame = (() => {
         order
       });
 
-      // Public celebration (without spoiling the typed word!)
-      const medal = order === 1 ? '🥇' : order === 2 ? '🥈' : order === 3 ? '🥉' : '🎉';
+      // Minimal celebration badge without spoiling the word
       this._emitChat({
         senderId: 'system',
-        senderName: '',
-        text: `${medal} ${player.avatar} ${player.name}님이 정답을 맞혔습니다! (+${points}점)`,
+        text: `🎉 ${player.name} 정답!`,
         role: 'correct'
       });
 
@@ -1001,8 +1002,6 @@ window.TeacherGame = (() => {
       `;
       this.el.stageOverlay.classList.remove('hidden');
 
-      this._emitSystemChat(`📢 라운드 ${this.roundNumber} 종료! 정답은 [ ${revealedWord} ] 이었습니다!`);
-
       this.net.broadcast({
         type: 'ROUND_END',
         word: revealedWord,
@@ -1020,7 +1019,6 @@ window.TeacherGame = (() => {
       if (canAutoAdvance) {
         this._startAutoNextCountdown(AUTO_NEXT_SECONDS, remainingWords);
       } else if (allWordsExhausted) {
-        this._emitSystemChat('🏁 준비된 제시어를 모두 완료했어요!');
         if (ranked.length > 0) {
           this.autoPodiumTimer = setTimeout(() => {
             this.autoPodiumTimer = null;
@@ -1101,7 +1099,7 @@ window.TeacherGame = (() => {
 
     _updateTimerDisplay(sec) {
       const safe = Math.max(0, sec);
-      this.el.timer.textContent = String(safe).padStart(2, '0');
+      this.el.timer.textContent = this.ui.formatTimer(safe);
       this.el.timerPill.classList.toggle('urgent', this.round.active && safe <= 10 && safe > 0);
     }
 

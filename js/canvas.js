@@ -51,6 +51,36 @@ window.DrawingBoard = (() => {
       if (this.toolbarEl) {
         this._buildToolbar();
       }
+      this._bindResizeFit();
+    }
+
+    _bindResizeFit() {
+      const wrapper = this.canvas.parentElement;
+      if (!wrapper) return;
+      const runFit = () => this.fitToWrapper();
+      if (typeof ResizeObserver !== 'undefined') {
+        this._resizeObserver = new ResizeObserver(runFit);
+        this._resizeObserver.observe(wrapper);
+      }
+      window.addEventListener('resize', runFit);
+      requestAnimationFrame(runFit);
+    }
+
+    fitToWrapper() {
+      const wrapper = this.canvas.parentElement;
+      if (!wrapper) return;
+      const w = wrapper.clientWidth;
+      const h = wrapper.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      const ratio = LOGICAL_WIDTH / LOGICAL_HEIGHT;
+      let fitW = w;
+      let fitH = w / ratio;
+      if (fitH > h) {
+        fitH = h;
+        fitW = h * ratio;
+      }
+      this.canvas.style.width = Math.floor(fitW) + 'px';
+      this.canvas.style.height = Math.floor(fitH) + 'px';
     }
 
     setInteractive(enabled) {
@@ -65,6 +95,7 @@ window.DrawingBoard = (() => {
       if (!this.interactive && this.isDrawing) {
         this._finishLocalStroke();
       }
+      requestAnimationFrame(() => this.fitToWrapper());
     }
 
     clearSurface() {

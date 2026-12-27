@@ -164,9 +164,10 @@
               <label for="select-round-time">제한 시간</label>
               <select id="select-round-time">
                 <option value="45">45초</option>
-                <option value="60" selected>60초</option>
-                <option value="90">90초</option>
-                <option value="120">120초</option>
+                <option value="60" selected>1분 (60초)</option>
+                <option value="90">1분 30초</option>
+                <option value="120">2분 (120초)</option>
+                <option value="180">3분 (180초)</option>
               </select>
             </div>
             <div class="form-row">
@@ -251,7 +252,7 @@
           <div class="stage-info-right">
             <div id="teacher-solved-counter" class="solved-pill hidden">정답 <strong id="teacher-solved-count">0/0</strong></div>
             <div class="timer-pill" id="teacher-timer-pill">
-              ⏱️ <strong id="teacher-timer">00</strong>초
+              ⏱️ <strong id="teacher-timer">00:00</strong>
             </div>
             <button type="button" id="btn-save-canvas" class="icon-btn" title="현재 그림 이미지로 저장">💾</button>
           </div>
@@ -288,8 +289,8 @@
 
         <div class="card card-chat">
           <div class="card-header">
-            <h3>💬 실시간 정답 채팅</h3>
-            <button type="button" id="btn-clear-chat" class="icon-btn-sm" title="채팅창 비우기">🧹</button>
+            <h3>💬 학생 입력 단어</h3>
+            <button type="button" id="btn-clear-chat" class="icon-btn-sm" title="단어 목록 비우기">🧹</button>
           </div>
           <div id="teacher-chat-messages" class="chat-messages"></div>
           <form id="form-teacher-chat" class="chat-form" autocomplete="off">
@@ -333,7 +334,7 @@
           </div>
           <div class="stage-info-right">
             <div class="timer-pill" id="student-timer-pill">
-              ⏱️ <strong id="student-timer">00</strong>초
+              ⏱️ <strong id="student-timer">00:00</strong>
             </div>
           </div>
         </div>
@@ -357,13 +358,13 @@
       <!-- Side / Bottom: Chat & Mini Leaderboard -->
       <aside class="student-sidebar">
         <div class="mobile-tabs">
-          <button type="button" class="tab-btn active" data-tab="chat">💬 정답 입력 &amp; 채팅</button>
+          <button type="button" class="tab-btn active" data-tab="chat">💬 입력 단어</button>
           <button type="button" class="tab-btn" data-tab="players">🏆 순위표 (<span id="student-player-count">0</span>)</button>
         </div>
 
         <div id="student-tab-chat" class="card card-chat student-tab-panel active">
           <div class="card-header desktop-only">
-            <h3>💬 정답 맞히기 &amp; 채팅</h3>
+            <h3>💬 학생 입력 단어</h3>
           </div>
           <div id="student-chat-messages" class="chat-messages"></div>
           <form id="form-student-chat" class="chat-form" autocomplete="off">

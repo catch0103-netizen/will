@@ -887,7 +887,8 @@ body.privacy-mode .secret-sensitive:hover textarea {
 .canvas-wrapper {
   position: relative;
   flex: 1 1 0;
-  min-height: 180px;
+  min-height: 0;
+  width: 100%;
   background: #e2e8f0;
   border: 2px solid var(--border);
   border-radius: var(--radius-lg);
@@ -899,11 +900,10 @@ body.privacy-mode .secret-sensitive:hover textarea {
 }
 
 .canvas-wrapper canvas {
-  max-width: 100%;
-  max-height: 100%;
-  aspect-ratio: 4 / 3;
-  width: auto;
-  height: auto;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   display: block;
   touch-action: none;
   background: #ffffff;
@@ -1048,12 +1048,12 @@ body.privacy-mode .secret-sensitive:hover textarea {
 .draw-toolbar {
   background: #fff;
   border: 1.5px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  padding: 7px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
   box-shadow: var(--shadow-sm);
   flex-shrink: 0;
@@ -1062,33 +1062,33 @@ body.privacy-mode .secret-sensitive:hover textarea {
 .toolbar-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
 .color-swatch {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  border: 2.5px solid rgba(15, 23, 42, 0.14);
+  border: 2px solid rgba(15, 23, 42, 0.16);
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
   padding: 0;
 }
 .color-swatch:hover { transform: scale(1.14); }
 .color-swatch.active {
-  transform: scale(1.18);
+  transform: scale(1.16);
   border-color: var(--text-main);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.28);
+  box-shadow: 0 0 0 2.5px rgba(79, 70, 229, 0.28);
 }
 
 .tool-btn {
   border: 1.5px solid var(--border);
   background: var(--bg-muted);
   color: var(--text-main);
-  border-radius: 10px;
-  padding: 6px 10px;
-  font-size: 0.84rem;
+  border-radius: 9px;
+  padding: 5px 9px;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
@@ -1104,9 +1104,9 @@ body.privacy-mode .secret-sensitive:hover textarea {
 }
 
 .size-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   border: 1.5px solid var(--border);
   background: #fff;
   cursor: pointer;
@@ -1256,12 +1256,18 @@ body.privacy-mode .secret-sensitive:hover textarea {
 }
 
 .chat-msg {
-  padding: 7px 10px;
-  border-radius: 12px;
+  padding: 7px 11px;
+  border-radius: 11px;
   background: var(--bg-muted);
-  font-size: 0.88rem;
-  line-height: 1.4;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.35;
   word-break: break-word;
+}
+
+.chat-msg.msg-word {
+  background: #f1f5f9;
+  color: var(--text-main);
 }
 
 .chat-msg .chat-sender {
@@ -1279,7 +1285,8 @@ body.privacy-mode .secret-sensitive:hover textarea {
 .chat-msg.msg-correct {
   background: var(--success-light);
   color: #065f46;
-  font-weight: 700;
+  font-weight: 800;
+  text-align: center;
 }
 
 .chat-msg.msg-system {
@@ -1306,21 +1313,43 @@ body.privacy-mode .secret-sensitive:hover textarea {
   flex: 1;
 }
 
-/* ===================== STUDENT LAYOUT ===================== */
-.student-layout {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 14px;
-  padding: 14px;
-  height: calc(100vh - 60px);
+/* ===================== STUDENT LAYOUT (Single-Screen Zero-Scroll) ===================== */
+#view-student.active {
+  height: 100dvh;
+  max-height: 100dvh;
   overflow: hidden;
+}
+
+.topbar-student {
+  height: 52px;
+  padding: 0 14px;
+}
+
+.student-layout {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 10px;
+  padding: 10px 12px;
+  overflow: hidden;
+}
+
+.student-stage {
+  height: 100%;
+  min-height: 0;
+  gap: 8px;
+}
+
+.student-status-bar {
+  padding: 7px 12px;
+  gap: 8px;
 }
 
 .student-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   min-height: 0;
   overflow: hidden;
 }
@@ -1518,22 +1547,96 @@ body.privacy-mode .secret-sensitive:hover textarea {
 
   .topbar {
     height: auto;
-    padding: 10px 12px;
+    padding: 8px 10px;
     flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .topbar-student {
+    height: auto;
+    padding: 6px 10px;
   }
 
   .student-layout {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(260px, 1fr);
-    height: calc(100vh - 60px);
-    padding: 10px;
-    gap: 10px;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    padding: 8px;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  .student-stage {
+    flex: 1.25 1 0;
+    min-height: 0;
+    gap: 6px;
+  }
+
+  .student-sidebar {
+    flex: 0.75 1 0;
+    min-height: 0;
+    gap: 6px;
+  }
+
+  #view-student.is-drawing-mode .student-stage {
+    flex: 1 1 0;
+  }
+
+  #view-student.is-drawing-mode .student-sidebar {
+    flex: 0 0 132px;
+  }
+
+  #view-student.is-drawing-mode .mobile-tabs {
+    display: none;
+  }
+
+  #view-student.is-drawing-mode .chat-form {
+    display: none;
+  }
+
+  #view-student.is-drawing-mode #student-tab-chat {
+    display: flex !important;
+    padding: 8px 10px;
+  }
+
+  #view-student.is-drawing-mode #student-tab-chat .chat-messages {
+    min-height: 0;
+    margin-bottom: 0;
   }
 
   .student-stage .canvas-wrapper {
-    aspect-ratio: 4 / 3;
-    flex: none;
-    max-height: 44vh;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .student-status-bar {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .student-status-bar .drawer-pill {
+    font-size: 0.8rem;
+    padding: 4px 10px;
+  }
+
+  .student-status-bar .word-banner {
+    padding: 3px 10px;
+  }
+
+  .student-status-bar .word-banner strong {
+    font-size: 1.05rem;
+  }
+
+  .draw-toolbar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .color-swatch {
+    width: 22px;
+    height: 22px;
   }
 
   .mobile-tabs {
